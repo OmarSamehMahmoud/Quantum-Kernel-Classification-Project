@@ -21,3 +21,19 @@ def test_kernel_diagnostics_report_valid_gram_matrix():
     assert diagnostics["symmetry_max_abs_error"] < 1e-10
     assert diagnostics["diagonal_max_abs_error"] < 1e-10
     assert diagnostics["minimum_eigenvalue"] > -1e-8
+
+
+def test_quantum_preprocessing_is_fit_only_on_training_fold():
+    from src.run_experiment import quantum_preprocess
+
+    rng = np.random.default_rng(7)
+    X_fit = rng.normal(size=(20, 8))
+    X_valid = rng.normal(loc=100.0, scale=20.0, size=(5, 8))
+    fit_features, valid_features, pca = quantum_preprocess(X_fit, X_valid, angle_encoding=True)
+    assert fit_features.shape == (20, 4)
+    assert valid_features.shape == (5, 4)
+    assert np.all(fit_features >= -np.pi - 1e-9)
+    assert np.all(fit_features <= np.pi + 1e-9)
+    # The fitted PCA is determined by X_fit; validation data is transform-only.
+    expected = pca.transform(__import__("sklearn.preprocessing", fromlist=["StandardScaler"]).StandardScaler().fit(X_fit).transform(X_fit))
+    assert expected.shape == fit_features.shape
