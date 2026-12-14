@@ -112,9 +112,14 @@ def main():
         model, best_params, cv_accuracy = tune_quantum_svm(K_train, y_train)
         safe = name.lower().replace(" ", "_").replace("-", "_")
         plot_kernel(K_train, name, out / "figures" / f"{safe}_kernel_heatmap.png")
-        save_circuit(feature_map, q_train[0], out / "figures" / f"{safe}_circuit.png")
+        # Save multiple representative circuits as requested in Part 2.
+        for sample_idx in range(min(3, len(q_train))):
+            save_circuit(feature_map, q_train[sample_idx],
+                         out / "figures" / f"{safe}_circuit_sample_{sample_idx + 1}.png")
+        y_pred = model.predict(K_test)
         results.append({"model": name + " QSVM", "test_accuracy": float(model.score(K_test, y_test)),
-                        "cv_accuracy": cv_accuracy, "best_params": best_params, **diagnostics})
+                        "cv_accuracy": cv_accuracy, "best_params": best_params,
+                        "test_predictions": y_pred.tolist(), **diagnostics})
 
     results.extend(tune_classical_models(X_classical_train, y_train, X_test_scaled, y_test))
     frame = pd.DataFrame(results)
