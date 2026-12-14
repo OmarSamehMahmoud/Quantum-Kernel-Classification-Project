@@ -17,10 +17,10 @@ Open the [full-experiment workflow](../.github/workflows/full-experiment.yml) in
 - `max_train = 426`
 - `seeds = [42,123,2026]`
 
-The seed input accepts a JSON array, for example `[42,123,2026,7,99]`. Use `426` for the complete training partition. Lower values are available for a quicker diagnostic run, but should not replace the full-data run in the final report.
+The workflow currently fixes the three seeds to `[42, 123, 2026]` so the consolidation job can collect every corresponding artifact. Use `426` for the complete training partition. Lower values are available for a quicker diagnostic run, but should not replace the full-data run in the final report.
 
 ## Interpreting the repeated runs
 
-For each model, collect held-out accuracy, balanced accuracy, macro-F1, and weighted-F1 from all three artifacts. Report the mean and sample standard deviation across seeds, alongside each individual score. Do not pool predictions from different test partitions into one confusion matrix. Keep each confusion matrix attached to its corresponding split.
+For each model, the workflow's final `summarize` job downloads all three artifacts and automatically produces `repeated_seed_summary.csv` and `repeated_seed_summary.md`, reporting mean and sample standard deviation for CV accuracy, held-out accuracy, balanced accuracy, macro-F1, and weighted-F1. The three individual artifacts retain per-seed confusion matrices and detailed results. Do not pool predictions from different test partitions into one confusion matrix. Keep each confusion matrix attached to its corresponding split.
 
 These three runs are a small robustness check, not a formal external validation. The dataset is a built-in benchmark, and the results do not establish clinical readiness or quantum advantage.
