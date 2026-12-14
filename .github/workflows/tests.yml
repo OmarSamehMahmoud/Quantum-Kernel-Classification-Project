@@ -15,3 +15,6 @@ jobs:
       - run: python -m pip install --upgrade pip
       - run: pip install -r requirements.txt
       - run: pytest -q
+      - name: End-to-end experiment smoke test
+        run: python -m src.run_experiment --max-train 32 --output-dir ci_outputs
+      - run: test -f ci_outputs/results/experiment_report.md
