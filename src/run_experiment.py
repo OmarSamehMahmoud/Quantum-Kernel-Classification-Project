@@ -13,6 +13,7 @@ from sklearn.decomposition import PCA
 from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_split
 from sklearn.preprocessing import StandardScaler, MinMaxScaler
 from sklearn.svm import SVC
+from sklearn.pipeline import Pipeline
 from src.quantum_kernels import basic_rx_rz_map, entangling_zz_map, angle_embedding_map, fidelity_kernel, kernel_diagnostics
 
 def save_circuit(feature_map, sample, path):
@@ -52,13 +53,15 @@ def tune_quantum_svm(K_train, y_train):
 
 def tune_classical_models(X_train, y_train, X_test, y_test):
     configs = {
-        "Linear SVM": (SVC(kernel="linear"), {"C": [0.1, 1, 10, 100]}),
-        "RBF SVM": (SVC(kernel="rbf"), {"C": [0.1, 1, 10, 100], "gamma": ["scale", 0.01, 0.1, 1]}),
-        "Polynomial SVM": (SVC(kernel="poly"), {"C": [0.1, 1, 10], "degree": [2, 3], "gamma": ["scale", 0.1]}),
+        "Linear SVM": (SVC(kernel="linear"), {"svc__C": [0.1, 1, 10, 100]}),
+        "RBF SVM": (SVC(kernel="rbf"), {"svc__C": [0.1, 1, 10, 100], "svc__gamma": ["scale", 0.01, 0.1, 1]}),
+        "Polynomial SVM": (SVC(kernel="poly"), {"svc__C": [0.1, 1, 10], "svc__degree": [2, 3], "svc__gamma": ["scale", 0.1]}),
     }
     rows, cv = [], StratifiedKFold(n_splits=4, shuffle=True, random_state=42)
     for name, (estimator, params) in configs.items():
-        search = GridSearchCV(estimator, params, cv=cv, scoring="accuracy", n_jobs=-1)
+        # Fit scaling inside each CV fold to prevent validation-fold preprocessing leakage.
+        pipeline = Pipeline([("scaler", StandardScaler()), ("svc", estimator)])
+        search = GridSearchCV(pipeline, params, cv=cv, scoring="accuracy", n_jobs=-1)
         search.fit(X_train, y_train)
         rows.append({"model": name, "test_accuracy": float(search.score(X_test, y_test)),
                      "cv_accuracy": float(search.best_score_), "best_params": search.best_params_})
@@ -94,7 +97,7 @@ def main():
     else:
         selected_idx = np.arange(len(y_train_all))
     y_train = y_train_all[selected_idx]
-    X_classical_train = X_train_scaled[selected_idx]
+    X_classical_train = X_train_raw[selected_idx]
     Xq_train = Xq_train_all[selected_idx]
     Xq_train_angles = Xq_train_angles_all[selected_idx]
 
@@ -121,7 +124,7 @@ def main():
                         "cv_accuracy": cv_accuracy, "best_params": best_params,
                         "test_predictions": y_pred.tolist(), **diagnostics})
 
-    results.extend(tune_classical_models(X_classical_train, y_train, X_test_scaled, y_test))
+    results.extend(tune_classical_models(X_classical_train, y_train, X_test_raw, y_test))
     frame = pd.DataFrame(results)
     frame.to_csv(out / "results" / "model_comparison.csv", index=False)
     (out / "results" / "metrics.json").write_text(json.dumps(results, indent=2, default=float), encoding="utf-8")
@@ -162,14 +165,14 @@ def main():
         "", "## Protocol", "",
         f"- Dataset: Wisconsin Diagnostic Breast Cancer; {len(y_train)} training and {len(y_test)} held-out test samples.",
         "- Stratified split; random seed 42; four-fold stratified cross-validation.",
-        "- Standardization, PCA, and angle scaling are fitted on training data only.",
+        "- Classical SVM scaling is fitted inside each CV fold; quantum standardization/PCA/angle scaling are fitted on the training partition only (before CV).",
         "- Exact statevector simulation; quantum training subset is capped by --max-train.",
     ]
     (out / "results" / "experiment_report.md").write_text(
-        "\\n".join(report_lines) + "\\n", encoding="utf-8"
+        "\n".join(report_lines) + "\n", encoding="utf-8"
     )
-    print("\\nMODEL COMPARISON\\n", frame.drop(columns=["test_predictions"], errors="ignore").to_string(index=False))
-    print(f"\\n[OK] Results saved to: {out.resolve()}")
+    print("\nMODEL COMPARISON\n", frame.drop(columns=["test_predictions"], errors="ignore").to_string(index=False))
+    print(f"\n[OK] Results saved to: {out.resolve()}")
 
 if __name__ == "__main__":
     main()
