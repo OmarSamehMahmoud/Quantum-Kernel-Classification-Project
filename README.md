@@ -28,13 +28,24 @@ Python 3.10–3.12 is recommended. Quantum kernels are computed with exact state
 
 The experiment writes circuit diagrams, kernel heatmaps (first 15 samples), one confusion-matrix image per model, full held-out classification metrics (accuracy, balanced accuracy, macro/weighted precision, recall, and F1), comparison tables, and serialized result files under `outputs/`. The generated Markdown report includes the measured comparison table and validation protocol.
 
-## Latest measured experiment
+## Latest measured experiment (three independent seeds)
 
-The initial measured experiment completed successfully (140-sample quantum-training subset; one fixed split). The measured results, confusion matrices, quantum-kernel diagnostics, PCA variance, protocol, and limitations are documented in [docs/MEASURED_EXPERIMENT_RESULTS.md](docs/MEASURED_EXPERIMENT_RESULTS.md).
+The expanded full-training-partition experiment completed successfully for seeds **42, 123, and 2026**. Each run used 426 training samples and 143 held-out test samples. The mean ± sample standard deviation across the three runs is documented in [docs/REPEATED_SEED_RESULTS.md](docs/REPEATED_SEED_RESULTS.md), with the raw aggregate CSV at [results/repeated_seed_summary.csv](results/repeated_seed_summary.csv).
 
-In that run, Linear SVM achieved 96.50% held-out accuracy; RBF SVM achieved 95.80%; PCA Angle Embedding QSVM achieved 90.91%. Basic RX-RZ and Entangling ZZ QSVM achieved 64.34% and 65.73%, respectively. These are results from one fixed split with 140 training samples and 143 held-out test samples; they do not establish quantum advantage.
+| Model | Held-out accuracy |
+|---|---:|
+| Basic RX-RZ QSVM | 63.17% ± 2.25% |
+| Entangling ZZ QSVM | 63.87% ± 2.25% |
+| PCA Angle Embedding QSVM | 95.34% ± 2.14% |
+| Linear SVM | 97.67% ± 1.07% |
+| RBF SVM | **97.90% ± 0.00%** |
+| Polynomial SVM | 96.97% ± 0.81% |
 
-[Open the successful GitHub Actions run and download the complete figures/results artifact](https://github.com/OmarSamehMahmoud/Quantum-Kernel-Classification-Project/actions/runs/49378701535).
+PCA + Angle Encoding is the strongest quantum approach in this experiment, but classical SVM baselines remain stronger. These results do not demonstrate quantum advantage.
+
+[Open the successful full experiment (all three seeds and summary job)](https://github.com/OmarSamehMahmoud/Quantum-Kernel-Classification-Project/actions/runs/49386532284) to download per-seed figures/results and the consolidated summary.
+
+The earlier 140-sample initial run is retained in [docs/MEASURED_EXPERIMENT_RESULTS.md](docs/MEASURED_EXPERIMENT_RESULTS.md) as a preliminary result.
 
 ## Reproducibility and scientific caution
 
@@ -46,6 +57,6 @@ In that run, Linear SVM achieved 96.50% held-out accuracy; RBF SVM achieved 95.8
 - The report distinguishes cross-validation accuracy used for model selection from final held-out test metrics.
 - A quantum kernel is not automatically better than a classical kernel. The report discusses observed results and limitations rather than claiming quantum advantage.
 
-The first measured run is a 140-sample quantum-training subset and one fixed split. The expanded manual workflow now defaults to the full 426-sample training partition and three independent split seeds (42, 123, 2026), producing one artifact per seed. See [docs/ROBUSTNESS_PROTOCOL.md](docs/ROBUSTNESS_PROTOCOL.md) for the protocol and reporting guidance. A final workflow job now downloads all three artifacts and publishes a consolidated mean ± sample-standard-deviation report (`repeated_seed_summary.md` and `.csv`).
+The full three-seed results are measured, retained in the repository, and described in [docs/ROBUSTNESS_PROTOCOL.md](docs/ROBUSTNESS_PROTOCOL.md) and [docs/REPEATED_SEED_RESULTS.md](docs/REPEATED_SEED_RESULTS.md).
 
 See [docs/THEORY.md](docs/THEORY.md), [docs/REPORT_TEMPLATE.md](docs/REPORT_TEMPLATE.md), and [docs/MEASURED_EXPERIMENT_RESULTS.md](docs/MEASURED_EXPERIMENT_RESULTS.md).
