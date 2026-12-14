@@ -37,3 +37,17 @@ def test_quantum_preprocessing_is_fit_only_on_training_fold():
     # The fitted PCA is determined by X_fit; validation data is transform-only.
     expected = pca.transform(__import__("sklearn.preprocessing", fromlist=["StandardScaler"]).StandardScaler().fit(X_fit).transform(X_fit))
     assert expected.shape == fit_features.shape
+
+def test_held_out_metrics_include_balanced_and_f1_scores():
+    from src.run_experiment import evaluate_predictions
+
+    y_true = np.array([0, 0, 0, 1, 1, 1])
+    y_pred = np.array([0, 0, 1, 1, 1, 0])
+    metrics = evaluate_predictions(y_true, y_pred)
+    assert metrics["test_accuracy"] == 4 / 6
+    assert metrics["balanced_accuracy"] == 4 / 6
+    assert 0.0 <= metrics["precision_macro"] <= 1.0
+    assert 0.0 <= metrics["recall_macro"] <= 1.0
+    assert 0.0 <= metrics["f1_macro"] <= 1.0
+    assert 0.0 <= metrics["f1_weighted"] <= 1.0
+
