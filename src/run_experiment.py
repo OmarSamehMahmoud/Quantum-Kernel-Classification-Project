@@ -34,22 +34,41 @@ def plot_kernel(K, title, path):
     fig.savefig(path, dpi=180)
     plt.close(fig)
 
-def tune_quantum_svm(K_train, y_train):
-    # Precomputed kernels need fold-specific train/train and validation/train blocks.
+def quantum_preprocess(X_fit, X_transform, angle_encoding=False):
+    """Fit every quantum preprocessing stage on X_fit only."""
+    scaler = StandardScaler().fit(X_fit)
+    fit_scaled = scaler.transform(X_fit)
+    transform_scaled = scaler.transform(X_transform)
+    pca = PCA(n_components=4, random_state=42).fit(fit_scaled)
+    fit_features = pca.transform(fit_scaled)
+    transform_features = pca.transform(transform_scaled)
+    if angle_encoding:
+        angle_scaler = MinMaxScaler(feature_range=(-np.pi, np.pi)).fit(fit_features)
+        fit_features = angle_scaler.transform(fit_features)
+        transform_features = angle_scaler.transform(transform_features)
+    return fit_features, transform_features, pca
+
+
+def tune_quantum_svm(X_raw, y_train, feature_map, angle_encoding=False):
+    """Tune C with fold-local scaling, PCA, angle scaling, and kernel construction."""
     cv = StratifiedKFold(n_splits=4, shuffle=True, random_state=42)
     candidates = [0.1, 1, 10, 100]
+    fold_kernel_blocks = []
+    for train_idx, valid_idx in cv.split(X_raw, y_train):
+        X_fit, X_valid = X_raw[train_idx], X_raw[valid_idx]
+        q_fit, q_valid, _ = quantum_preprocess(X_fit, X_valid, angle_encoding)
+        K_fit = fidelity_kernel(q_fit, feature_map=feature_map)
+        K_valid = fidelity_kernel(q_valid, q_fit, feature_map=feature_map)
+        fold_kernel_blocks.append((K_fit, K_valid, y_train[train_idx], y_train[valid_idx]))
     scores = {}
     for C in candidates:
         fold_scores = []
-        for train_idx, valid_idx in cv.split(K_train, y_train):
-            K_fit = K_train[np.ix_(train_idx, train_idx)]
-            K_valid = K_train[np.ix_(valid_idx, train_idx)]
-            model = SVC(kernel="precomputed", C=C).fit(K_fit, y_train[train_idx])
-            fold_scores.append(model.score(K_valid, y_train[valid_idx]))
+        for K_fit, K_valid, y_fit, y_valid in fold_kernel_blocks:
+            model = SVC(kernel="precomputed", C=C).fit(K_fit, y_fit)
+            fold_scores.append(model.score(K_valid, y_valid))
         scores[C] = float(np.mean(fold_scores))
     best_C = max(candidates, key=lambda value: scores[value])
-    final_model = SVC(kernel="precomputed", C=best_C).fit(K_train, y_train)
-    return final_model, {"C": best_C}, scores[best_C]
+    return {"C": best_C}, scores[best_C], scores
 
 def tune_classical_models(X_train, y_train, X_test, y_test):
     configs = {
@@ -80,16 +99,6 @@ def main():
     data = load_breast_cancer()
     X_train_raw, X_test_raw, y_train_all, y_test = train_test_split(
         data.data, data.target, test_size=args.test_size, random_state=42, stratify=data.target)
-    scaler = StandardScaler().fit(X_train_raw)
-    X_train_scaled, X_test_scaled = scaler.transform(X_train_raw), scaler.transform(X_test_raw)
-
-    # Four PCA coordinates keep the statevector simulation practical (four qubits).
-    pca4 = PCA(n_components=4, random_state=42).fit(X_train_scaled)
-    Xq_train_all, Xq_test = pca4.transform(X_train_scaled), pca4.transform(X_test_scaled)
-    angle_scaler = MinMaxScaler(feature_range=(-np.pi, np.pi)).fit(Xq_train_all)
-    Xq_train_angles_all = angle_scaler.transform(Xq_train_all)
-    Xq_test_angles = angle_scaler.transform(Xq_test)
-
     # Use one stratified index selection for every model; test data stays untouched.
     if len(y_train_all) > args.max_train:
         selected_idx, _ = train_test_split(np.arange(len(y_train_all)), train_size=args.max_train,
@@ -98,21 +107,32 @@ def main():
         selected_idx = np.arange(len(y_train_all))
     y_train = y_train_all[selected_idx]
     X_classical_train = X_train_raw[selected_idx]
-    Xq_train = Xq_train_all[selected_idx]
-    Xq_train_angles = Xq_train_angles_all[selected_idx]
+    X_quantum_train_raw = X_train_raw[selected_idx]
 
     maps = {
-        "Basic RX-RZ": (basic_rx_rz_map, Xq_train, Xq_test),
-        "Entangling ZZ": (entangling_zz_map, Xq_train, Xq_test),
-        "PCA Angle Embedding": (angle_embedding_map, Xq_train_angles, Xq_test_angles),
+        "Basic RX-RZ": (basic_rx_rz_map, False),
+        "Entangling ZZ": (entangling_zz_map, False),
+        "PCA Angle Embedding": (angle_embedding_map, True),
     }
     results = []
-    for name, (feature_map, q_train, q_test) in maps.items():
+    pca_metadata = {}
+    for name, (feature_map, angle_encoding) in maps.items():
         print(f"[INFO] Computing {name} kernels...")
+        q_train, q_test, pca4 = quantum_preprocess(
+            X_quantum_train_raw, X_test_raw, angle_encoding
+        )
         K_train = fidelity_kernel(q_train, feature_map=feature_map)
         K_test = fidelity_kernel(q_test, q_train, feature_map=feature_map)
         diagnostics = kernel_diagnostics(K_train)
-        model, best_params, cv_accuracy = tune_quantum_svm(K_train, y_train)
+        best_params, cv_accuracy, cv_scores = tune_quantum_svm(
+            X_quantum_train_raw, y_train, feature_map, angle_encoding
+        )
+        model = SVC(kernel="precomputed", C=best_params["C"]).fit(K_train, y_train)
+        pca_metadata[name] = {
+            "explained_variance_ratio": pca4.explained_variance_ratio_.tolist(),
+            "total_explained_variance": float(pca4.explained_variance_ratio_.sum()),
+            "cv_scores_by_C": {str(k): v for k, v in cv_scores.items()},
+        }
         safe = name.lower().replace(" ", "_").replace("-", "_")
         plot_kernel(K_train, name, out / "figures" / f"{safe}_kernel_heatmap.png")
         # Save multiple representative circuits as requested in Part 2.
@@ -131,8 +151,7 @@ def main():
     (out / "results" / "dataset_and_pca.json").write_text(json.dumps({
         "dataset": "Wisconsin Diagnostic Breast Cancer", "classes": list(data.target_names),
         "train_samples_used": int(len(y_train)), "test_samples": int(len(y_test)), "quantum_features": 4,
-        "pca_explained_variance_ratio": pca4.explained_variance_ratio_.tolist(),
-        "pca_total_explained_variance": float(pca4.explained_variance_ratio_.sum()), "random_state": 42
+        "pca_by_quantum_model": pca_metadata, "random_state": 42
     }, indent=2), encoding="utf-8")
     report_lines = [
         "# Experiment Results", "",
@@ -165,7 +184,7 @@ def main():
         "", "## Protocol", "",
         f"- Dataset: Wisconsin Diagnostic Breast Cancer; {len(y_train)} training and {len(y_test)} held-out test samples.",
         "- Stratified split; random seed 42; four-fold stratified cross-validation.",
-        "- Classical SVM scaling is fitted inside each CV fold; quantum standardization/PCA/angle scaling are fitted on the training partition only (before CV).",
+        "- Classical scaling and all quantum preprocessing (standardization, PCA, and angle scaling) are fitted inside each CV fold; final quantum preprocessing is refitted on the selected training subset only.",
         "- Exact statevector simulation; quantum training subset is capped by --max-train.",
     ]
     (out / "results" / "experiment_report.md").write_text(
