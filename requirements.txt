@@ -5,3 +5,5 @@ matplotlib>=3.8
 seaborn>=0.13
 scikit-learn>=1.4
 qiskit>=1.2,<3
+
+pytest>=8.0
