@@ -52,6 +52,28 @@ def plot_confusion(y_true, y_pred, class_names, title, path):
     return matrix.tolist()
 
 
+def plot_model_comparison(results, path):
+    """Plot held-out accuracy and macro-F1 side by side for all models."""
+    names = [row["model"] for row in results]
+    accuracy = [row["test_accuracy"] for row in results]
+    macro_f1 = [row["f1_macro"] for row in results]
+    positions = np.arange(len(names))
+    width = 0.36
+    fig, ax = plt.subplots(figsize=(10, 5.5))
+    ax.bar(positions - width / 2, accuracy, width, label="Test accuracy")
+    ax.bar(positions + width / 2, macro_f1, width, label="Macro F1")
+    ax.set_ylim(0, 1.05)
+    ax.set_ylabel("Score")
+    ax.set_title("Held-out model comparison")
+    ax.set_xticks(positions)
+    ax.set_xticklabels(names, rotation=22, ha="right")
+    ax.legend()
+    ax.grid(axis="y", alpha=0.25)
+    fig.tight_layout()
+    fig.savefig(path, dpi=180)
+    plt.close(fig)
+
+
 def evaluate_predictions(y_true, y_pred):
     """Return complementary held-out metrics for binary or multiclass classification."""
     return {
@@ -184,6 +206,7 @@ def main():
             y_test, predictions, data.target_names, row["model"],
             out / "figures" / f"{safe}_confusion_matrix.png")
 
+    plot_model_comparison(results, out / "figures" / "model_performance_comparison.png")
     frame = pd.DataFrame(results)
     frame.to_csv(out / "results" / "model_comparison.csv", index=False)
     (out / "results" / "metrics.json").write_text(
