@@ -88,12 +88,12 @@ def evaluate_predictions(y_true, y_pred):
     }
 
 
-def quantum_preprocess(X_fit, X_transform, angle_encoding=False):
+def quantum_preprocess(X_fit, X_transform, angle_encoding=False, random_state=42):
     """Fit every quantum preprocessing stage on X_fit only."""
     scaler = StandardScaler().fit(X_fit)
     fit_scaled = scaler.transform(X_fit)
     transform_scaled = scaler.transform(X_transform)
-    pca = PCA(n_components=4, random_state=42).fit(fit_scaled)
+    pca = PCA(n_components=4, random_state=random_state).fit(fit_scaled)
     fit_features = pca.transform(fit_scaled)
     transform_features = pca.transform(transform_scaled)
     if angle_encoding:
@@ -103,14 +103,14 @@ def quantum_preprocess(X_fit, X_transform, angle_encoding=False):
     return fit_features, transform_features, pca
 
 
-def tune_quantum_svm(X_raw, y_train, feature_map, angle_encoding=False):
+def tune_quantum_svm(X_raw, y_train, feature_map, angle_encoding=False, random_state=42):
     """Tune C with fold-local scaling, PCA, angle scaling, and kernel construction."""
-    cv = StratifiedKFold(n_splits=4, shuffle=True, random_state=42)
+    cv = StratifiedKFold(n_splits=4, shuffle=True, random_state=random_state)
     candidates = [0.1, 1, 10, 100]
     fold_kernel_blocks = []
     for train_idx, valid_idx in cv.split(X_raw, y_train):
         X_fit, X_valid = X_raw[train_idx], X_raw[valid_idx]
-        q_fit, q_valid, _ = quantum_preprocess(X_fit, X_valid, angle_encoding)
+        q_fit, q_valid, _ = quantum_preprocess(X_fit, X_valid, angle_encoding, random_state)
         K_fit = fidelity_kernel(q_fit, feature_map=feature_map)
         K_valid = fidelity_kernel(q_valid, q_fit, feature_map=feature_map)
         fold_kernel_blocks.append((K_fit, K_valid, y_train[train_idx], y_train[valid_idx]))
@@ -125,13 +125,13 @@ def tune_quantum_svm(X_raw, y_train, feature_map, angle_encoding=False):
     return {"C": best_C}, scores[best_C], scores
 
 
-def tune_classical_models(X_train, y_train, X_test):
+def tune_classical_models(X_train, y_train, X_test, random_state=42):
     configs = {
         "Linear SVM": (SVC(kernel="linear"), {"svc__C": [0.1, 1, 10, 100]}),
         "RBF SVM": (SVC(kernel="rbf"), {"svc__C": [0.1, 1, 10, 100], "svc__gamma": ["scale", 0.01, 0.1, 1]}),
         "Polynomial SVM": (SVC(kernel="poly"), {"svc__C": [0.1, 1, 10], "svc__degree": [2, 3], "svc__gamma": ["scale", 0.1]}),
     }
-    rows, cv = [], StratifiedKFold(n_splits=4, shuffle=True, random_state=42)
+    rows, cv = [], StratifiedKFold(n_splits=4, shuffle=True, random_state=random_state)
     for name, (estimator, params) in configs.items():
         pipeline = Pipeline([("scaler", StandardScaler()), ("svc", estimator)])
         search = GridSearchCV(pipeline, params, cv=cv, scoring="accuracy", n_jobs=-1)
@@ -146,6 +146,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output-dir", default="outputs")
     parser.add_argument("--max-train", type=int, default=140)
+    parser.add_argument("--random-state", type=int, default=42)
     parser.add_argument("--test-size", type=float, default=0.25)
     args = parser.parse_args()
     if args.max_train < 16:
@@ -158,10 +159,10 @@ def main():
 
     data = load_breast_cancer()
     X_train_raw, X_test_raw, y_train_all, y_test = train_test_split(
-        data.data, data.target, test_size=args.test_size, random_state=42, stratify=data.target)
+        data.data, data.target, test_size=args.test_size, random_state=args.random_state, stratify=data.target)
     if len(y_train_all) > args.max_train:
         selected_idx, _ = train_test_split(np.arange(len(y_train_all)), train_size=args.max_train,
-                                           random_state=42, stratify=y_train_all)
+                                           random_state=args.random_state, stratify=y_train_all)
     else:
         selected_idx = np.arange(len(y_train_all))
     y_train = y_train_all[selected_idx]
@@ -176,12 +177,12 @@ def main():
     results, pca_metadata = [], {}
     for name, (feature_map, angle_encoding) in maps.items():
         print(f"[INFO] Computing {name} kernels...")
-        q_train, q_test, pca4 = quantum_preprocess(X_quantum_train_raw, X_test_raw, angle_encoding)
+        q_train, q_test, pca4 = quantum_preprocess(X_quantum_train_raw, X_test_raw, angle_encoding, args.random_state)
         K_train = fidelity_kernel(q_train, feature_map=feature_map)
         K_test = fidelity_kernel(q_test, q_train, feature_map=feature_map)
         diagnostics = kernel_diagnostics(K_train)
         best_params, cv_accuracy, cv_scores = tune_quantum_svm(
-            X_quantum_train_raw, y_train, feature_map, angle_encoding)
+            X_quantum_train_raw, y_train, feature_map, angle_encoding, args.random_state)
         model = SVC(kernel="precomputed", C=best_params["C"]).fit(K_train, y_train)
         pca_metadata[name] = {
             "explained_variance_ratio": pca4.explained_variance_ratio_.tolist(),
@@ -197,7 +198,7 @@ def main():
         results.append({"model": name + " QSVM", "cv_accuracy": cv_accuracy,
                         "best_params": best_params, "test_predictions": y_pred.tolist(), **diagnostics})
 
-    results.extend(tune_classical_models(X_classical_train, y_train, X_test_raw))
+    results.extend(tune_classical_models(X_classical_train, y_train, X_test_raw, args.random_state))
     for row in results:
         predictions = np.asarray(row["test_predictions"])
         row.update(evaluate_predictions(y_test, predictions))
@@ -214,7 +215,7 @@ def main():
     (out / "results" / "dataset_and_pca.json").write_text(json.dumps({
         "dataset": "Wisconsin Diagnostic Breast Cancer", "classes": list(data.target_names),
         "train_samples_used": int(len(y_train)), "test_samples": int(len(y_test)),
-        "quantum_features": 4, "pca_by_quantum_model": pca_metadata, "random_state": 42
+        "quantum_features": 4, "pca_by_quantum_model": pca_metadata, "random_state": args.random_state
     }, indent=2), encoding="utf-8")
 
     report_lines = [
@@ -256,7 +257,7 @@ def main():
         "- A better score on one dataset is not, by itself, evidence of quantum advantage.",
         "", "## Protocol", "",
         f"- Dataset: Wisconsin Diagnostic Breast Cancer; {len(y_train)} training and {len(y_test)} held-out test samples.",
-        "- Stratified split; random seed 42; four-fold stratified cross-validation.",
+        "- Stratified split; random seed {args.random_state}; four-fold stratified cross-validation.",
         "- Classical scaling and all quantum preprocessing (standardization, PCA, and angle scaling) are fitted inside each CV fold; final quantum preprocessing is refitted on the selected training subset only.",
         "- Exact statevector simulation; quantum training subset is capped by --max-train.",
         "- The held-out test partition is used once for final metrics, not for hyperparameter selection.",
