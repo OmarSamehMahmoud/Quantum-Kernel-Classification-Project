@@ -257,7 +257,7 @@ def main():
         "- A better score on one dataset is not, by itself, evidence of quantum advantage.",
         "", "## Protocol", "",
         f"- Dataset: Wisconsin Diagnostic Breast Cancer; {len(y_train)} training and {len(y_test)} held-out test samples.",
-        "- Stratified split; random seed {args.random_state}; four-fold stratified cross-validation.",
+        f"- Stratified split; random seed {args.random_state}; four-fold stratified cross-validation.",
         "- Classical scaling and all quantum preprocessing (standardization, PCA, and angle scaling) are fitted inside each CV fold; final quantum preprocessing is refitted on the selected training subset only.",
         "- Exact statevector simulation; quantum training subset is capped by --max-train.",
         "- The held-out test partition is used once for final metrics, not for hyperparameter selection.",
