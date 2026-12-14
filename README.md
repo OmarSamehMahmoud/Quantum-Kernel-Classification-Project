@@ -30,7 +30,7 @@ The experiment writes circuit diagrams, kernel heatmaps (first 15 samples), one 
 
 ## Latest measured experiment
 
-The first full experiment completed successfully. The measured results, confusion matrices, quantum-kernel diagnostics, PCA variance, protocol, and limitations are documented in [docs/MEASURED_EXPERIMENT_RESULTS.md](docs/MEASURED_EXPERIMENT_RESULTS.md).
+The initial measured experiment completed successfully (140-sample quantum-training subset; one fixed split). The measured results, confusion matrices, quantum-kernel diagnostics, PCA variance, protocol, and limitations are documented in [docs/MEASURED_EXPERIMENT_RESULTS.md](docs/MEASURED_EXPERIMENT_RESULTS.md).
 
 In that run, Linear SVM achieved 96.50% held-out accuracy; RBF SVM achieved 95.80%; PCA Angle Embedding QSVM achieved 90.91%. Basic RX-RZ and Entangling ZZ QSVM achieved 64.34% and 65.73%, respectively. These are results from one fixed split with 140 training samples and 143 held-out test samples; they do not establish quantum advantage.
 
