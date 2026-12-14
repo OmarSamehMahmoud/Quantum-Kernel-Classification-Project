@@ -28,6 +28,14 @@ Python 3.10–3.12 is recommended. Quantum kernels are computed with exact state
 
 The experiment writes circuit diagrams, kernel heatmaps (first 15 samples), one confusion-matrix image per model, full held-out classification metrics (accuracy, balanced accuracy, macro/weighted precision, recall, and F1), comparison tables, and serialized result files under `outputs/`. The generated Markdown report includes the measured comparison table and validation protocol.
 
+## Latest measured experiment
+
+The first full experiment completed successfully. The measured results, confusion matrices, quantum-kernel diagnostics, PCA variance, protocol, and limitations are documented in [docs/MEASURED_EXPERIMENT_RESULTS.md](docs/MEASURED_EXPERIMENT_RESULTS.md).
+
+In that run, Linear SVM achieved 96.50% held-out accuracy; RBF SVM achieved 95.80%; PCA Angle Embedding QSVM achieved 90.91%. Basic RX-RZ and Entangling ZZ QSVM achieved 64.34% and 65.73%, respectively. These are results from one fixed split with 140 training samples and 143 held-out test samples; they do not establish quantum advantage.
+
+[Open the successful GitHub Actions run and download the complete figures/results artifact](https://github.com/OmarSamehMahmoud/Quantum-Kernel-Classification-Project/actions/runs/49378701535).
+
 ## Reproducibility and scientific caution
 
 - Dataset: scikit-learn Wisconsin Diagnostic Breast Cancer (binary).
@@ -38,4 +46,4 @@ The experiment writes circuit diagrams, kernel heatmaps (first 15 samples), one 
 - The report distinguishes cross-validation accuracy used for model selection from final held-out test metrics.
 - A quantum kernel is not automatically better than a classical kernel. The report discusses observed results and limitations rather than claiming quantum advantage.
 
-See [docs/THEORY.md](docs/THEORY.md) and [docs/REPORT_TEMPLATE.md](docs/REPORT_TEMPLATE.md).
+See [docs/THEORY.md](docs/THEORY.md), [docs/REPORT_TEMPLATE.md](docs/REPORT_TEMPLATE.md), and [docs/MEASURED_EXPERIMENT_RESULTS.md](docs/MEASURED_EXPERIMENT_RESULTS.md).
