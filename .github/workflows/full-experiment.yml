@@ -3,14 +3,23 @@ on:
   workflow_dispatch:
     inputs:
       max_train:
-        description: "Maximum stratified training samples for exact quantum-kernel simulation"
+        description: "Maximum stratified training samples (426 uses the full 75% training partition)"
         required: true
-        default: "140"
+        default: "426"
+        type: string
+      seeds:
+        description: "Comma-separated independent split seeds"
+        required: true
+        default: "42,123,2026"
         type: string
 jobs:
   run-experiment:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [42, 123, 2026]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -20,11 +29,11 @@ jobs:
       - run: python -m pip install --upgrade pip
       - run: pip install -r requirements.txt
       - name: Run measured experiment
-        run: python -m src.run_experiment --max-train "${{ inputs.max_train }}" --output-dir outputs
+        run: python -m src.run_experiment --max-train "${{ inputs.max_train }}" --random-state "${{ matrix.seed }}" --output-dir "outputs/seed-${{ matrix.seed }}"
       - name: Upload measured results and figures
         uses: actions/upload-artifact@v4
         with:
-          name: quantum-kernel-experiment-results
-          path: outputs/
+          name: quantum-kernel-results-seed-${{ matrix.seed }}
+          path: outputs/seed-${{ matrix.seed }}/
           if-no-files-found: error
           retention-days: 30
