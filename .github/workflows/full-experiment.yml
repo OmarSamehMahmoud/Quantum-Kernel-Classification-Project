@@ -37,3 +37,39 @@ jobs:
           path: outputs/seed-${{ matrix.seed }}/
           if-no-files-found: error
           retention-days: 30
+
+  summarize:
+    needs: run-experiment
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download seed 42 results
+        uses: actions/download-artifact@v4
+        with:
+          name: quantum-kernel-results-seed-42
+          path: outputs/seed-42
+      - name: Download seed 123 results
+        uses: actions/download-artifact@v4
+        with:
+          name: quantum-kernel-results-seed-123
+          path: outputs/seed-123
+      - name: Download seed 2026 results
+        uses: actions/download-artifact@v4
+        with:
+          name: quantum-kernel-results-seed-2026
+          path: outputs/seed-2026
+      - name: Build repeated-seed summary
+        run: >-
+          python -m src.summarize_repeated_runs
+          --runs outputs/seed-42 outputs/seed-123 outputs/seed-2026
+          --output-dir outputs/summary
+      - name: Upload consolidated summary
+        uses: actions/upload-artifact@v4
+        with:
+          name: quantum-kernel-repeated-seed-summary
+          path: outputs/summary/
+          if-no-files-found: error
+          retention-days: 30
