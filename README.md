@@ -2,6 +2,10 @@
 
 Implementation of the PHM 678 Fall 2026 assignment: quantum feature maps, exact statevector quantum kernels, QSVM evaluation, classical SVM baselines, and PCA + angle encoding.
 
+## Final academic report
+
+The student-ready final report is available at [docs/FINAL_REPORT.md](docs/FINAL_REPORT.md). It includes the theory, methodology, three-seed measured results, discussion, limitations, conclusion, and references. Student: **Omar Sameh Mahmoud** (ID: **2501751**).
+
 ## Assignment coverage
 
 | Part | Implementation |
