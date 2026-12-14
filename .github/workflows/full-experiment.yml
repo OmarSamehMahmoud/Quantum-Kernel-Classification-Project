@@ -8,9 +8,9 @@ on:
         default: "426"
         type: string
       seeds:
-        description: "Comma-separated independent split seeds"
+        description: "JSON array of independent split seeds"
         required: true
-        default: "42,123,2026"
+        default: "[42,123,2026]"
         type: string
 jobs:
   run-experiment:
@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        seed: [42, 123, 2026]
+        seed: ${{ fromJSON(inputs.seeds) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
