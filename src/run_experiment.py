@@ -34,10 +34,21 @@ def plot_kernel(K, title, path):
     plt.close(fig)
 
 def tune_quantum_svm(K_train, y_train):
+    # Precomputed kernels need fold-specific train/train and validation/train blocks.
     cv = StratifiedKFold(n_splits=4, shuffle=True, random_state=42)
-    search = GridSearchCV(SVC(kernel="precomputed"), {"C": [0.1, 1, 10, 100]}, cv=cv, scoring="accuracy", n_jobs=-1)
-    search.fit(K_train, y_train)
-    return search.best_estimator_, search.best_params_, float(search.best_score_)
+    candidates = [0.1, 1, 10, 100]
+    scores = {}
+    for C in candidates:
+        fold_scores = []
+        for train_idx, valid_idx in cv.split(K_train, y_train):
+            K_fit = K_train[np.ix_(train_idx, train_idx)]
+            K_valid = K_train[np.ix_(valid_idx, train_idx)]
+            model = SVC(kernel="precomputed", C=C).fit(K_fit, y_train[train_idx])
+            fold_scores.append(model.score(K_valid, y_train[valid_idx]))
+        scores[C] = float(np.mean(fold_scores))
+    best_C = max(candidates, key=lambda value: scores[value])
+    final_model = SVC(kernel="precomputed", C=best_C).fit(K_train, y_train)
+    return final_model, {"C": best_C}, scores[best_C]
 
 def tune_classical_models(X_train, y_train, X_test, y_test):
     configs = {
