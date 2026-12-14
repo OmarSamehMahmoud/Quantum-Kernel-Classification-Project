@@ -51,3 +51,32 @@ def test_held_out_metrics_include_balanced_and_f1_scores():
     assert 0.0 <= metrics["f1_macro"] <= 1.0
     assert 0.0 <= metrics["f1_weighted"] <= 1.0
 
+
+def test_repeated_seed_summary_calculates_mean_and_sample_std(tmp_path):
+    import json
+    from src.summarize_repeated_runs import aggregate_runs, write_summary
+
+    run_dirs = [tmp_path / "seed-1", tmp_path / "seed-2", tmp_path / "seed-3"]
+    scores = [0.8, 0.9, 1.0]
+    for run_dir, score in zip(run_dirs, scores):
+        results_dir = run_dir / "results"
+        results_dir.mkdir(parents=True)
+        rows = [{
+            "model": "Example QSVM",
+            "cv_accuracy": score,
+            "test_accuracy": score,
+            "balanced_accuracy": score,
+            "f1_macro": score,
+            "f1_weighted": score,
+        }]
+        (results_dir / "metrics.json").write_text(json.dumps(rows), encoding="utf-8")
+
+    summary = aggregate_runs(run_dirs)
+    assert summary[0]["runs"] == 3
+    assert summary[0]["test_accuracy_mean"] == 0.9
+    assert np.isclose(summary[0]["test_accuracy_std"], 0.1)
+
+    output_dir = tmp_path / "summary"
+    write_summary(summary, output_dir)
+    assert (output_dir / "repeated_seed_summary.md").is_file()
+    assert (output_dir / "repeated_seed_summary.csv").is_file()
