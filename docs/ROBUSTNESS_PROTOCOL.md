@@ -15,9 +15,8 @@ The manually triggered `full-experiment` workflow now runs three independent exp
 Open the [full-experiment workflow](../.github/workflows/full-experiment.yml) in GitHub Actions and select **Run workflow**. Defaults are:
 
 - `max_train = 426`
-- `seeds = [42,123,2026]`
 
-The workflow currently fixes the three seeds to `[42, 123, 2026]` so the consolidation job can collect every corresponding artifact. Use `426` for the complete training partition. Lower values are available for a quicker diagnostic run, but should not replace the full-data run in the final report.
+The workflow fixes the three seeds to `[42, 123, 2026]` so the consolidation job can collect every corresponding artifact. Use `426` for the complete training partition. Lower values are available for a quicker diagnostic run, but should not replace the full-data run in the final report.
 
 ## Interpreting the repeated runs
 
